@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Flat tax a 100mila euro, prima e dopo la manovra</title>
+<style>
+  :root { color-scheme:light; --iva:#15607a; --dip:#9aa5ab; --ink:#333; --ink2:#666; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#fff; color:var(--ink); font:14px/1.4 Roboto,Arial,Helvetica,sans-serif; }
+  body.embed { background:transparent; --ink2:#5c5650; }
+  main { max-width:620px; margin:0 auto; padding:20px 16px; }
+  body.embed main { max-width:none; padding:4px 8px 8px; }
+  h1 { font-size:21px; line-height:1.25; margin:0 0 6px; color:#111; }
+  .desc { margin:0 0 14px; }
+  .scelte { max-width:240px; }
+  .scelte label { display:block; font-size:12px; color:var(--ink2); margin-bottom:3px; }
+  .caso { margin:12px 0 14px; }
+  .totale { margin:10px 0 0; }
+  select { width:100%; font:inherit; color:#111; background:#fff; border:1px solid #bbb; border-radius:2px; padding:6px 8px; cursor:pointer; }
+  select:focus-visible { outline:2px solid #111; outline-offset:2px; }
+  .riga { display:grid; grid-template-columns:165px 1fr; gap:10px; align-items:center; min-height:34px; }
+  .pista { display:flex; align-items:center; gap:6px; }
+  .pista i { height:24px; background:var(--dip); transition:width .25s; }
+  .iva .pista i { background:var(--iva); } .iva span:first-child { font-weight:700; }
+  .pista b { font-weight:400; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .pie { margin:16px 0 0; font-size:12px; color:var(--ink2); }
+  .pie p { margin:0 0 6px; }
+  @media (max-width:480px) { .riga { grid-template-columns:112px 1fr; } }
+  @media (prefers-reduced-motion:reduce) { .pista i { transition:none; } }
+  .incorpora { margin-top:18px; }
+  .incorpora button { font:inherit; font-size:13px; background:#fff; color:#111; border:1px solid #bbb; border-radius:2px; padding:6px 10px; cursor:pointer; }
+  .incorpora textarea { display:block; width:100%; height:76px; margin-top:8px; padding:6px; font:12px/1.4 Consolas,monospace; color:var(--ink2); border:1px solid #ddd; }
+  body.embed .incorpora { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="titolo"></h1>
+  <p class="desc">Tassa sul reddito nel 2027 per una partita Iva che incassa 100.000 euro, senza e con la manovra</p>
+  <div class="scelte"><label for="attivita">Attività</label><select id="attivita"></select></div>
+  <p class="caso" id="caso" aria-live="polite"></p>
+  <div id="grafico"></div>
+  <div class="pie">
+    <p>Le spese sono quelle calcolate dal fisco. Flat tax con aliquota del 15%.</p>
+    <p>Grafico: David Ruffini - Fonte: elaborazione sul ddl di Bilancio 2027 e su dati Upb</p>
+  </div>
+  <div class="incorpora"><button type="button" id="copia">Copia il codice embed</button><textarea id="codice" readonly aria-label="Codice embed"></textarea></div>
+</main>
+<script src="calcolo.js"></script>
+<script>
+const { ATTIVITA, effettoManovra } = Calcolo, RICAVI = 100000;
+const $ = s => document.querySelector(s);
+const eur = n => String(Math.round(n / 10) * 10).replace(/\B(?=(\d{3})+$)/g, '.') + ' €';
+const sel = $('#attivita'), attivita = Object.keys(ATTIVITA);
+const MAX = Math.max(...attivita.map(a => effettoManovra(a, RICAVI).senza)); // scala unica per tutte le barre
+sel.innerHTML = attivita.map(a => `<option value="${a}">${ATTIVITA[a].nome}</option>`).join('');
+
+function disegna() {
+  const x = ATTIVITA[sel.value], r = effettoManovra(sel.value, RICAVI);
+  $('#titolo').textContent = `Con la manovra ${x.art} può pagare circa ${eur(Math.round(r.risparmio / 100) * 100).replace('€', 'euro')} di tasse in meno`;
+  $('#caso').innerHTML = `Il fisco presume ${eur(RICAVI - r.reddito)} di spese e quindi un reddito di <b>${eur(r.reddito)}</b>.`;
+  const riga = (t, v, c) => `<div class="riga ${c}"><span>${t}</span><span class="pista"><i style="width:calc((100% - 66px) * ${v / MAX})"></i><b>${eur(v)}</b></span></div>`;
+  $('#grafico').innerHTML = riga('Senza manovra (Irpef)', r.senza, '') + riga('Con la manovra (flat tax)', r.con, 'iva') + `<p class="totale">Risparmio: <b>${eur(r.risparmio)}</b> l'anno</p>`;
+}
+sel.addEventListener('change', disegna);
+// Codice come quello di Datawrapper: un div con uno script, non un iframe, che WordPress taglierebbe
+const codice = '<div id="manovra-flat-tax" style="min-height:520px"><script defer src="https://davidoffdado.github.io/manovra-2027/embed.js" data-target="#manovra-flat-tax" charset="utf-8"><\/script></div>';
+$('#codice').value = codice;
+$('#copia').addEventListener('click', async () => {
+  const b = $('#copia');
+  try { await navigator.clipboard.writeText(codice); }
+  catch { $('#codice').select(); if (!document.execCommand('copy')) { b.textContent = 'Premi Ctrl+C per copiare'; return; } }
+  b.textContent = 'Copiato'; setTimeout(() => b.textContent = 'Copia il codice embed', 1800);
+});
+if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');
+if (parent !== window) new ResizeObserver(() => parent.postMessage({ manovraAltezza: Math.ceil($('main').getBoundingClientRect().height) }, '*')).observe($('main'));
+disegna();
+</script>
+</body>
+</html>
